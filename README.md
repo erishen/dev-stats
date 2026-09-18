@@ -13,6 +13,11 @@ A CLI tool for observing metrics across GitHub repositories and content platform
 - **Account info**: followers / following / public repos / account age (`--no-user-info` to disable)
 - **Auth**: auto-reuses `gh auth token`, falls back to `GITHUB_TOKEN` / `GH_TOKEN` env vars, or `--token` flag; supports `.env` file (copy `.env.example` to `.env`, gitignored)
 - **Output**: rich terminal tables + summary row; `--csv` exports details (sanitized by default, no non-public traffic data)
+- **HTML preview**: every `--csv` export also writes a sortable `<name>-preview.html` beside it (`--no-html` skips it)
+- **CI-only mode** (`--ci-only`): skips the traffic fetch and the wide repo table, printing just a short CI summary — suited to agents / pipes
+- **Private repos** (`--include-private`): your own private repos are fetched but hidden by default; the flag reveals them (only effective when querying yourself with auth)
+- **Traffic scope** (`--traffic-since-days N`, default 730): only fetch clone / view traffic for repos updated within N days; older repos are recorded as 0
+- **Repo exclusion** (`--exclude a,b`): drop named repos from the report (legacy CI noise from unmaintained projects)
 
 ## Usage
 
@@ -42,6 +47,18 @@ uv run dev-stats --no-forks --limit 10 --traffic-full
 
 # Export CSV (sanitized by default, no traffic data; add --include-traffic to include)
 uv run dev-stats --csv output/stats.csv
+
+# CSV export also writes output/stats-preview.html (sortable); --no-html to skip it
+uv run dev-stats --csv output/stats.csv --no-html
+
+# Reveal your own private repos (hidden by default even when authenticated)
+uv run dev-stats --include-private --sort updated
+
+# Only collect traffic for repos updated in the last 90 days (default 730)
+uv run dev-stats --no-forks --traffic-since-days 90
+
+# CI-only patrol: no traffic fetch, no wide repo table, just the CI summary
+uv run dev-stats --ci-only --no-forks --sort updated
 
 # Skip traffic fetch, only public data (faster, saves API quota)
 uv run dev-stats --no-traffic
@@ -111,7 +128,10 @@ Common tasks are consolidated in the Makefile (`make` or `make help` to see all 
 ```bash
 make check      # ruff lint + format check + offline unit tests, all in one
 make run ARGS="--sort clones"   # Run CLI with pass-through args
-make csv        # Export your repo stats to output/stats.csv (sorted by clones desc, sanitized by default)
+make csv        # Export repo stats to output/stats.csv (no traffic, so no clone columns; most recently updated first)
+make csv-traffic # Same export but collecting traffic, i.e. with the clone/view columns — use this for clone analysis
+make ci         # CI patrol only: short plain-text summary, skips traffic fetch and the wide repo table
+make lint       # ruff check only, no rewrites (make fmt reformats src + tests)
 make juejin     # Query Juejin article metrics (default sort by daily avg views)
 make segmentfault # Query SegmentFault article metrics (default sort by daily avg views, requires SEGMENTFAULT_ENABLED=true)
 make report     # Aggregate Juejin + SegmentFault cross-platform comparison (default sort by total daily avg views)

@@ -13,6 +13,11 @@
 - **账号信息**：关注者 / 关注 / 公开仓库数 / 注册年份（`--no-user-info` 关闭）
 - **认证**：自动复用 `gh auth token`，其次读 `GITHUB_TOKEN` / `GH_TOKEN` 环境变量，也可 `--token` 传入；支持 `.env` 文件配置（复制 `.env.example` 为 `.env` 填入，已 gitignore 不入库）
 - **输出**：rich 终端表格 + 汇总行；`--csv` 导出明细（默认脱敏，不含 traffic 非公开数据）
+- **HTML 预览**：`--csv` 导出时顺带在旁生成可排序的 `<name>-preview.html`（`--no-html` 关闭）
+- **纯 CI 模式**（`--ci-only`）：跳过流量采集与宽表仓库大表，只输出一段 CI 巡检小结，适合 Agent / 管道调用
+- **私有仓库**（`--include-private`）：查自己时列表本就含私有仓库，默认隐藏，加此开关才展示（需已认证）
+- **流量采集范围**（`--traffic-since-days N`，默认 730 天）：只对最近 N 天内有更新的仓库拉 traffic，更老的仓库记 0
+- **排除仓库**（`--exclude a,b`）：把指定仓库从结果里剔除（老仓的历史 CI 噪音）
 
 ## 用法
 
@@ -42,6 +47,18 @@ uv run dev-stats --no-forks --limit 10 --traffic-full
 
 # 导出 CSV（默认脱敏，不含 traffic 数据；加 --include-traffic 可包含）
 uv run dev-stats --csv output/stats.csv
+
+# 导出时顺带写 output/stats-preview.html（可排序）；加 --no-html 不生成
+uv run dev-stats --csv output/stats.csv --no-html
+
+# 展示自己的私有仓库（已认证时列表本就含私有仓，默认隐藏）
+uv run dev-stats --include-private --sort updated
+
+# 只对最近 90 天内有更新的仓库采集流量（默认 730 天）
+uv run dev-stats --no-forks --traffic-since-days 90
+
+# 纯 CI 巡检：不采流量、不出宽表，只打印 CI 小结（输出短、速度快）
+uv run dev-stats --ci-only --no-forks --sort updated
 
 # 跳过流量采集，只拉公开数据（更快、省 API 配额）
 uv run dev-stats --no-traffic
@@ -111,7 +128,10 @@ dev-stats/
 ```bash
 make check      # ruff 检查 + 格式校验 + 离线单测，一把梭
 make run ARGS="--sort clones"   # 运行 CLI 并透传参数
-make csv        # 导出自己的仓库统计到 output/stats.csv（按 clones 降序，默认脱敏）
+make csv        # 导出仓库统计到 output/stats.csv（不采流量所以不含 clone 列；按最近更新排序）
+make csv-traffic # 同上但采流量、含 clone/views 列 —— 做 clone 分析要用这个
+make ci         # 只做 CI 巡检：输出短文本小结，不采流量、不出宽表
+make lint       # 只跑 ruff 检查不改文件（make fmt 才会重排 src 与 tests）
 make juejin     # 查掘金文章数据（默认按日均阅读排序）
 make segmentfault # 查思否文章数据（默认按日均阅读排序，需 SEGMENTFAULT_ENABLED=true）
 make report     # 汇总掘金 + 思否跨平台对比（默认按总日均阅读排序）

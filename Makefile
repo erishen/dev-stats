@@ -37,9 +37,9 @@ check: ## 提交/收尾前一把梭：lint + 格式校验 + 测试
 # output/ 已在 .gitignore 中（运行时数据导出，不入库）
 # 与 juejin/actions/ci 一致支持 ARGS 透传：容器/无 gh 登录时可用
 # make csv ARGS="--user erishen"，或覆盖默认参数 make csv ARGS="--no-html"
-csv: ## 导出仓库公开统计到 output/stats.csv（含详情/社区/活跃度，--no-traffic 不采流量所以快；不含 clone 列；同时生成 stats-preview.html）
+csv: ## 导出仓库公开统计到 output/stats.csv（含详情/社区/活跃度，--no-traffic 不采流量所以快；不含 clone 列，按最近更新排序；同时生成 stats-preview.html）
 	@mkdir -p output
-	@uv run dev-stats --sort clones --detail --community --activity --no-traffic --csv output/stats.csv $(if $(ARGS),$(ARGS))
+	@uv run dev-stats --sort updated --detail --community --activity --no-traffic --csv output/stats.csv $(if $(ARGS),$(ARGS))
 
 csv-traffic: ## 导出含 clone/views 流量的完整统计（= csv + 流量采集 + --include-traffic；clone/热度分析必须用这个）
 	@mkdir -p output
