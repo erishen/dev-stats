@@ -87,6 +87,7 @@ class RepoStats:
     actions_status: str | None = None  # latest run: queued / in_progress / completed
     actions_conclusion: str | None = None  # latest run: success / failure / cancelled / ...
     actions_workflow: str | None = None  # 触发该次运行的 workflow 名称
+    actions_workflow_state: str | None = None  # 该 workflow 当前状态（active / disabled_*；仅失败 run 时查询）
     actions_at: str | None = None  # 该次运行开始时间（YYYY-MM-DD）
     # CI 失败详情（仅失败 run 追加，每失败仓库 +1~2 请求：jobs + annotations）
     actions_failed_jobs: str | None = None  # 摘要 "job: 失败step"，多 job 用 ; 连接
@@ -335,6 +336,13 @@ class GitHubClient:
         repo.actions_at = (run.get("run_started_at") or run.get("created_at") or "")[:10] or None
         if repo.actions_conclusion not in ("failure", "timed_out", "startup_failure"):
             return
+        # 历史失败 ≠ 当前失败：workflow 已禁用（如手动关闭 CI）时，这条 failure 只是
+        # 禁用前留下的最后一条记录，不该再进失败清单。+1 请求仅发生在失败仓库上。
+        wf = self.get(f"/repos/{repo.full_name}/actions/workflows/{run.get('workflow_id')}")
+        if isinstance(wf, dict):
+            repo.actions_workflow_state = wf.get("state") or None
+            if repo.actions_workflow_state in ("disabled_manually", "disabled_inactivity"):
+                return
         self._fetch_action_failure_detail(repo, run.get("id"))
 
     def _fetch_action_failure_detail(self, repo: RepoStats, run_id) -> None:

@@ -217,14 +217,22 @@ def print_ci_summary(console: Console, repos: list) -> None:
     仓库表里「CI / CI 失败详情」两列在窄终端或管道输出里会被挤成 `-`，
     而 Agent / 脚本正是靠管道读结果——所以这里额外给一段不依赖表格宽度的文字。
     """
-    failed = [r for r in repos if r.actions_conclusion in ("failure", "timed_out", "startup_failure")]
+    all_failed = [r for r in repos if r.actions_conclusion in ("failure", "timed_out", "startup_failure")]
+    # workflow 已禁用的仓库：最后一条 failure 只是禁用前的历史记录，单独陈列不算失败
+    disabled = [r for r in all_failed if r.actions_workflow_state in ("disabled_manually", "disabled_inactivity")]
+    failed = [r for r in all_failed if r.actions_workflow_state not in ("disabled_manually", "disabled_inactivity")]
     running = [r for r in repos if r.actions_status in ("in_progress", "queued", "waiting", "pending")]
     ok = [r for r in repos if r.actions_conclusion == "success"]
     checked = [r for r in repos if r.actions_conclusion is not None or r.actions_status is not None]
 
-    console.print(
-        f"[bold]CI 巡检小结：[/bold]共检查 {len(checked)} 个仓库 · [green]通过 {len(ok)}[/green] · [red]失败 {len(failed)}[/red] · [cyan]运行中 {len(running)}[/cyan]"
-    )
+    head = f"[bold]CI 巡检小结：[/bold]共检查 {len(checked)} 个仓库 · [green]通过 {len(ok)}[/green] · [red]失败 {len(failed)}[/red] · [cyan]运行中 {len(running)}[/cyan]"
+    if disabled:
+        head += f" · [dim]已禁用 {len(disabled)}[/dim]"
+    console.print(head)
+    for r in disabled:
+        console.print(
+            f"- [dim]{r.name}（workflow 已禁用，{r.actions_conclusion} 为 {r.actions_at or UNAVAILABLE} 禁用前最后记录）[/dim]"
+        )
     if not failed:
         console.print("[green]没有失败的仓库。[/green]")
         return
@@ -254,6 +262,8 @@ def _fmt_actions(r: RepoStats) -> str:
         return UNAVAILABLE
     if r.actions_status in ("in_progress", "queued", "waiting", "pending"):
         return f"[cyan]● {r.actions_status}[/cyan]"
+    if r.actions_workflow_state in ("disabled_manually", "disabled_inactivity"):
+        return "[dim]○ disabled[/dim]"
     conclusion = r.actions_conclusion or "unknown"
     style = {"success": "green", "failure": "red", "timed_out": "red", "startup_failure": "red"}.get(
         conclusion, "yellow"
@@ -472,6 +482,7 @@ def export_csv(repos: list[RepoStats], path: str, include_traffic: bool = False)
         "commits_4w",
         "latest_release",
         "actions_workflow",
+        "actions_workflow_state",
         "actions_status",
         "actions_conclusion",
         "actions_at",
