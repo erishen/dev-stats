@@ -225,13 +225,18 @@ def print_ci_summary(console: Console, repos: list) -> None:
     ok = [r for r in repos if r.actions_conclusion == "success"]
     checked = [r for r in repos if r.actions_conclusion is not None or r.actions_status is not None]
 
-    head = f"[bold]CI 巡检小结：[/bold]共检查 {len(checked)} 个仓库 · [green]通过 {len(ok)}[/green] · [red]失败 {len(failed)}[/red] · [cyan]运行中 {len(running)}[/cyan]"
+    head = (
+        f"[bold]CI 巡检小结：[/bold]共检查 {len(checked)} 个仓库 · "
+        f"[green]通过 {len(ok)}[/green] · [red]失败 {len(failed)}[/red] · "
+        f"[cyan]运行中 {len(running)}[/cyan]"
+    )
     if disabled:
         head += f" · [dim]已禁用 {len(disabled)}[/dim]"
     console.print(head)
     for r in disabled:
         console.print(
-            f"- [dim]{r.name}（workflow 已禁用，{r.actions_conclusion} 为 {r.actions_at or UNAVAILABLE} 禁用前最后记录）[/dim]"
+            f"- [dim]{r.name}（workflow 已禁用，{r.actions_conclusion} 为 "
+            f"{r.actions_at or UNAVAILABLE} 禁用前最后记录）[/dim]"
         )
     if not failed:
         console.print("[green]没有失败的仓库。[/green]")
@@ -572,7 +577,8 @@ def main(argv: list[str] | None = None) -> int:
     user = args.user or me
     if not user:
         console.print(
-            "[red]未指定 --user，且未检测到登录态。[/red] 请先 `gh auth login`、export GITHUB_TOKEN，或用 --user 指定用户名。"
+            "[red]未指定 --user，且未检测到登录态。[/red] 请先 `gh auth login`、"
+            "export GITHUB_TOKEN，或用 --user 指定用户名。"
         )
         return 2
 
@@ -741,7 +747,10 @@ def build_juejin_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--articles-dir",
         default=None,
-        help="wordpress-tools 掘金文章目录（扫描 frontmatter 的 wp_id 关联母文章与 GitHub 仓库），缺省读 .env 的 JUEJIN_ARTICLES_DIR",
+        help=(
+            "wordpress-tools 掘金文章目录（扫描 frontmatter 的 wp_id 关联母文章与 GitHub 仓库），"
+            "缺省读 .env 的 JUEJIN_ARTICLES_DIR"
+        ),
     )
     return parser
 

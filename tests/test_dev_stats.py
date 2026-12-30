@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 
 import pytest
+
 from dev_stats.api import GitHubClient, RepoStats, page_count_from_links, repo_from_item
 from dev_stats.cli import export_csv, render_table, sort_repos
 
@@ -469,8 +470,9 @@ def _ci_repo(name, conclusion, status=None, workflow="CI", at="2026-09-05", jobs
 
 
 def test_ci_summary_lists_failed_repo_with_steps():
-    from dev_stats.cli import print_ci_summary
     from rich.console import Console
+
+    from dev_stats.cli import print_ci_summary
 
     repos = [
         _ci_repo("ok-repo", "success"),
@@ -491,8 +493,9 @@ def test_ci_summary_lists_failed_repo_with_steps():
 
 
 def test_ci_summary_no_failures_says_so():
-    from dev_stats.cli import print_ci_summary
     from rich.console import Console
+
+    from dev_stats.cli import print_ci_summary
 
     buf = Console(record=True, width=120)
     print_ci_summary(buf, [_ci_repo("ok", "success")])

@@ -144,8 +144,9 @@ def test_link_cell_wraps_url_and_escapes_title():
 
 
 def test_print_article_links_only_when_not_terminal():
-    from dev_stats.cli import print_article_links
     from rich.console import Console
+
+    from dev_stats.cli import print_article_links
 
     with open("/dev/null", "w") as devnull:
         buf = Console(file=devnull)

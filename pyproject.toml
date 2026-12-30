@@ -26,3 +26,16 @@ dev = [
     "pytest>=9.1.1",
     "ruff>=0.16.5",
 ]
+
+# 规则集必须写在本仓里。dev-stats 是 work/python 的 uv workspace 成员，此前
+# 只靠上层 pyproject.toml 的 [tool.ruff] 才有一份配置：本机从仓根往上找得到，
+# CI 只检出本仓（/home/runner/work/dev-stats/dev-stats）就找不到，ruff 0.16
+# 的默认集合比上层那份宽（会带上 BLE/DTZ/FURB/PLR），于是同一份代码在 CI 上
+# 25 条错误、在本机 0 条。固定成 E/F/W/I，与 langgraph-pse 同一口径 —— 结果
+# 与"谁的笔记本、哪个工作台"无关。
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
