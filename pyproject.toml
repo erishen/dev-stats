@@ -39,3 +39,11 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
+
+# isort 的分区判定同样必须写死。未安装本仓 dist 时（`uvx ruff` 直接扫源码、
+# 或 CI 的 `uv run` 只装了 ruff 没装项目本体），ruff 会把 `dev_stats.cli` 与
+# `dev_stats.<module>` 判进不同分区，于是同一份 import 块在"装了包"的环境里
+# 合规、在"没装包"的环境里报 I001 要求重排 —— 谁跑哪种环境决定 CI 红绿。
+# 显式声明一级包后两端一致。
+[tool.ruff.lint.isort]
+known-first-party = ["dev_stats"]
