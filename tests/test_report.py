@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
+# juejin / segmentfault 抓取模块按设计不入库（.gitignore 明确排除），CI 检出里
+# 没有它们：缺模块时整份用例跳过，而不是在收集期抛 ImportError。
+pytest.importorskip("dev_stats.juejin")
+pytest.importorskip("dev_stats.segmentfault")
+
 from dev_stats.cli import _merge_platform_posts, render_report_table, sort_report_rows
 from dev_stats.juejin import JuejinPost
 from dev_stats.segmentfault import SegmentFaultPost
