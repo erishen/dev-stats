@@ -1,5 +1,14 @@
 .PHONY: help sync run test lint lint-fix fmt check lock-standalone csv juejin segmentfault report actions clean
 
+# 本机 shell 里常驻 UV_DEFAULT_INDEX=<国内镜像>，而 uv 会把"解析时用的索引"写进锁
+# （registry + 每个产物 URL），所以任何一次 uv 解析都会把镜像地址烤回 uv.lock——
+# 连上一层 work/python 的 workspace 锁也会一起被重染。这里把索引钉成官方，
+# 免得前面的清洗成果被下一次 make 覆盖；需要镜像加速时显式覆盖即可：
+#   make check UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple/
+# 注意用 := 而不是 ?=：环境里已经存在的 UV_DEFAULT_INDEX 会让 ?= 直接沿用镜像值，
+# 必须强制覆盖；命令行上显式给值仍然优先（make 的命令行变量最高优先级）。
+export UV_DEFAULT_INDEX := https://pypi.org/simple
+
 # 默认 GitHub 用户名：无 gh 登录 / GITHUB_TOKEN 时 dev-stats 必须显式 --user，
 # 否则直接"未指定 --user，且未检测到登录态"退出。可用 make ... USER=其它 覆盖。
 DEFAULT_USER ?= erishen
