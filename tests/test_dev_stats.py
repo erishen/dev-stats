@@ -7,7 +7,7 @@ import csv
 import pytest
 
 from dev_stats.api import GitHubClient, RepoStats, page_count_from_links, repo_from_item
-from dev_stats.cli import export_csv, render_table, sort_repos
+from dev_stats.cli import export_csv, load_exclude_file, render_table, sort_repos
 
 
 class FakeResp:
@@ -536,3 +536,23 @@ def test_run_parallel_empty_and_all_ok_return_no_failures():
 
     assert _run_parallel(lambda x: None, []) == []
     assert _run_parallel(lambda x: None, ["a", "b"]) == []
+
+
+def test_load_exclude_file_reads_first_word_and_comments(tmp_path):
+    """排除名单文件：每行首个词是仓名，owner/repo 归一成末段，# 之后忽略，空行跳过。"""
+    path = tmp_path / "parked-repos.txt"
+    path.write_text(
+        "# 停放仓名单\n"
+        "\n"
+        "ai-workbench      # 2026-12-31 停放\n"
+        "erishen/interview # 带 owner 前缀也认\n"
+        "  frontend-basics\t# 缩进与制表符\n",
+        encoding="utf-8",
+    )
+    assert load_exclude_file(str(path)) == {"ai-workbench", "interview", "frontend-basics"}
+
+
+def test_load_exclude_file_missing_path_raises(tmp_path):
+    """文件不存在时抛 OSError，由 CLI 降级成告警而不是崩掉。"""
+    with pytest.raises(OSError):
+        load_exclude_file(str(tmp_path / "nope.txt"))

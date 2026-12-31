@@ -4,6 +4,14 @@
 # 否则直接"未指定 --user，且未检测到登录态"退出。可用 make ... USER=其它 覆盖。
 DEFAULT_USER ?= erishen
 
+# 老仓 CI 噪音：静态排除名单（可用 make ... EXCLUDE=a,b 覆盖）
+EXCLUDE ?= wildsKick,king-power,skeleton-ssr
+
+# 停放仓名单：individular-invest/tools/parked-repos.txt —— 本地目录已搬进
+# individular-backup、不再维护的仓。单独 clone 本仓时该文件不存在，自动跳过。
+PARKED_FILE ?= ../../../tools/parked-repos.txt
+PARKED_ARG = $(if $(wildcard $(PARKED_FILE)),--exclude-file $(PARKED_FILE),)
+
 # 默认目标：从带 ## 注释的行提取并列出所有可用命令
 help:
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-9s\033[0m %s\n", $$1, $$2}'
@@ -59,12 +67,12 @@ report: ## 汇总掘金 + 思否，按母文章合并对比（默认 --sort dail
 # CI 巡检：默认排除 fork、按最近推送排序（先看最近活跃仓库的 CI 是否挂了），
 # 失败仓库自动带出失败步骤与报错注解；可 ARGS 覆盖，如 make actions ARGS="--limit 20"
 actions: ## 巡检各仓库 CI 状态（--actions，默认排除 fork 与老仓 CI 噪音，按最近推送排序，可 ARGS 覆盖）
-	@uv run dev-stats --user $(DEFAULT_USER) --actions --no-forks --sort updated --exclude wildsKick,king-power,skeleton-ssr $(if $(ARGS),$(ARGS))
+	@uv run dev-stats --user $(DEFAULT_USER) --actions --no-forks --sort updated --exclude $(EXCLUDE) $(PARKED_ARG) $(if $(ARGS),$(ARGS))
 
 # 只巡检 CI：跳过流量采集与 97 行仓库大表，仅输出「CI 巡检小结」。
 # 表格在窄终端/管道里会把 CI 列挤成 "-"，Agent 调用请用这个目标。
 ci: ## 只输出 CI 巡检小结（跳过流量采集与仓库大表，输出短、速度快，适合 Agent/管道）
-	@uv run dev-stats --user $(DEFAULT_USER) --ci-only --no-forks --sort updated --exclude wildsKick,king-power,skeleton-ssr $(if $(ARGS),$(ARGS))
+	@uv run dev-stats --user $(DEFAULT_USER) --ci-only --no-forks --sort updated --exclude $(EXCLUDE) $(PARKED_ARG) $(if $(ARGS),$(ARGS))
 
 # 遵守"不永久删除"约定：缓存与构建产物一律移进废纸篓（可恢复），不用 rm -rf
 clean: ## 将测试/格式缓存与构建产物移入废纸篓

@@ -122,8 +122,29 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="排除指定仓库（逗号分隔，如 --exclude wildsKick,king-power；用于老仓的历史 CI 噪音）",
     )
+    parser.add_argument(
+        "--exclude-file",
+        metavar="PATH",
+        default=None,
+        help="从文件读排除名单（每行一个仓名，owner/repo 亦可，# 之后为注释）；与 --exclude 叠加",
+    )
     parser.add_argument("--token", default=None, help="手动指定 GitHub token（默认自动读取 gh CLI / 环境变量）")
     return parser
+
+
+def load_exclude_file(path: str) -> set[str]:
+    """读排除名单文件：每行取首个词作仓名（支持 owner/repo），# 之后为注释；返回小写集合。
+
+    典型用途：individular-invest/tools/parked-repos.txt —— 已经搬进
+    individular-backup、不再维护的仓，巡检不该把它们算进结果。
+    """
+    names: set[str] = set()
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.split("#", 1)[0].strip()
+            if line:
+                names.add(line.split()[0].split("/")[-1].lower())
+    return names
 
 
 def sort_repos(repos: list[RepoStats], key: str) -> list[RepoStats]:
@@ -594,8 +615,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.no_forks:
         repos = [r for r in repos if not r.fork]
-    if args.exclude:
-        excluded = {n.strip().lower() for n in args.exclude.split(",") if n.strip()}
+    if args.exclude or args.exclude_file:
+        excluded = {n.strip().lower() for n in (args.exclude or "").split(",") if n.strip()}
+        if args.exclude_file:
+            try:
+                excluded |= load_exclude_file(args.exclude_file)
+            except OSError as exc:
+                console.print(f"[yellow]排除名单读取失败，已忽略：{exc}[/yellow]")
         repos = [r for r in repos if r.name.lower() not in excluded]
     if not args.include_private:
         # 查询自己时列表会包含私有仓库，默认隐藏（--include-private 展示）

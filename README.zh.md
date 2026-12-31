@@ -18,6 +18,7 @@
 - **私有仓库**（`--include-private`）：查自己时列表本就含私有仓库，默认隐藏，加此开关才展示（需已认证）
 - **流量采集范围**（`--traffic-since-days N`，默认 730 天）：只对最近 N 天内有更新的仓库拉 traffic，更老的仓库记 0
 - **排除仓库**（`--exclude a,b`）：把指定仓库从结果里剔除（老仓的历史 CI 噪音）
+- **排除名单文件**（`--exclude-file PATH`）：从文本文件读更多仓名（每行一个，支持 `owner/repo`，`#` 之后是注释），与 `--exclude` 叠加。`make actions` / `make ci` 在文件存在时自动带上 `../../../tools/parked-repos.txt` —— 已搬进 `individular-backup`、不再维护的仓，巡检直接跳过。
 
 ## 用法
 

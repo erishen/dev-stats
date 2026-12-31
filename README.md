@@ -18,6 +18,7 @@ A CLI tool for observing metrics across GitHub repositories and content platform
 - **Private repos** (`--include-private`): your own private repos are fetched but hidden by default; the flag reveals them (only effective when querying yourself with auth)
 - **Traffic scope** (`--traffic-since-days N`, default 730): only fetch clone / view traffic for repos updated within N days; older repos are recorded as 0
 - **Repo exclusion** (`--exclude a,b`): drop named repos from the report (legacy CI noise from unmaintained projects)
+- **Exclusion file** (`--exclude-file PATH`): read more names from a text file (one repo per line, `owner/repo` accepted, `#` starts a comment); merged with `--exclude`. `make actions` / `make ci` auto-pick `../../../tools/parked-repos.txt` when present — the list of repos moved into `individular-backup` and no longer maintained — so parked projects stay out of the sweep.
 
 ## Usage
 
