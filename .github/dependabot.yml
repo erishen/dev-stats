@@ -1,25 +1,14 @@
-# 依赖升级：刻意做窄，只保留"安全更新 + minor/patch 的月度合集"。
-# 理由（本仓几次踩过的）：不分组时每个包一条 PR，最后全堆着不合并，
-# 安全 PR 被噪音埋掉；大版本跨跳又基本打不过 CI。所以：
-#   - 只按月跑一次，minor/patch 合成一条组 PR；
-#   - semver-major 一律忽略（要升大版本时手工来，顺便看 changelog）；
-#   - PR 上限 2，避免一次性灌一堆。
-# 安全告警不受这份配置影响，照常由 Dependabot alerts 提示。
+# 依赖升级：只保留 github-actions 一项，且刻意做窄（按月、分组、忽略大版本）。
+#
+# 为什么不配 uv：dependabot 改写 uv.lock 用的是最新 uv，写出来是 `revision = 5`
+# 的锁；而本仓 CI 钉的是 0.7.20（写 revision 2），`uv lock --check` 必然判红，
+# 交付出来就是一条永远绿的不了的 PR。Python 依赖改为手工升：
+#   UV_DEFAULT_INDEX=https://pypi.org/simple uv lock --upgrade-package <pkg>
+# 然后在"独立副本"里确认 `uv lock --check` 通过（本仓是 work/python workspace
+# 成员，本地直接 `uv lock` 改的是上一层的工作区锁）。
+# 安全告警不受这份配置影响，仍由 Dependabot alerts 提示。
 version: 2
 updates:
-  - package-ecosystem: "uv"
-    directory: "/"
-    schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 2
-    groups:
-      uv-minor-patch:
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -28,8 +17,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-    # action 的大版本跳（如 checkout 5→7）同样要人看迁移说明，
-    # 自动开 PR 只会常驻一条红 PR 挂着。
+    # action 的大版本跳（如 checkout 5→7）要人看迁移说明，自动开 PR 只会常驻一条红 PR。
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

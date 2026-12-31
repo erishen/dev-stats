@@ -145,7 +145,8 @@ make actions    # 巡检各仓库 CI 状态（--actions，默认排除老仓 CI 
 
 CI（`.github/workflows/ci.yml`）只跑一遍 `make check`，环境固定 `UV_FROZEN=1` + 官方 PyPI 索引，
 并加两道锁校验：`uv.lock` 里不许出现第三方镜像 URL、且必须与 `pyproject.toml` 同步。
-依赖升级按月出一条分组 PR（semver-major 忽略），配置见 `.github/dependabot.yml`。
+action 升级按月出一条分组 PR（semver-major 忽略）；Python 依赖用钉住的 uv 手工升 ——
+dependabot 的 uv 生态为什么关掉，写在 `.github/dependabot.yml` 里。
 
 ## License
 

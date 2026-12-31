@@ -146,8 +146,9 @@ standalone (which is exactly what CI does). Regenerate it inside a standalone co
 
 CI (`.github/workflows/ci.yml`) runs the same `make check` once, with `UV_FROZEN=1`
 and an official-PyPI index, and adds two lock guards: `uv.lock` must contain no
-third-party mirror URLs, and it must still match `pyproject.toml`. Dependency bumps
-arrive as one grouped monthly PR (semver-major ignored) — see `.github/dependabot.yml`.
+third-party mirror URLs, and it must still match `pyproject.toml`. Action bumps arrive as
+one grouped monthly PR (semver-major ignored); Python deps are bumped by hand with the
+pinned uv — see `.github/dependabot.yml` for why dependabot's uv ecosystem is off.
 
 ## License
 
