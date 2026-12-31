@@ -139,6 +139,11 @@ make report     # Aggregate Juejin + SegmentFault cross-platform comparison (def
 make actions    # Patrol CI status across repos (--actions, excludes legacy CI noise by default, failures include failed step + error)
 ```
 
+Note on `uv.lock`: locally this repo is a member of the `work/python` uv workspace, so `uv`
+uses the workspace lock one level up and this file is only read when the repo is cloned
+standalone (which is exactly what CI does). Regenerate it inside a standalone copy, e.g.
+`cp -R . /tmp/dsc && (cd /tmp/dsc && rm -rf .venv && uv lock)`.
+
 CI (`.github/workflows/ci.yml`) runs the same `make check` once, with `UV_FROZEN=1`
 and an official-PyPI index, and adds two lock guards: `uv.lock` must contain no
 third-party mirror URLs, and it must still match `pyproject.toml`. Dependency bumps
