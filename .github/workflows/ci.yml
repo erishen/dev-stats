@@ -35,7 +35,10 @@ jobs:
       matrix:
         python-version: ["3.11", "3.13"]
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
+      # v7 的 breaking change 是"pull_request_target / workflow_run 下默认不检出 fork 的
+      # PR head，除非显式 allow-unsafe-pr-checkout"。本仓只跑 push 与 pull_request，
+      # 不触发那条路径，所以直接跟大版本不用改输入。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.7.20"
