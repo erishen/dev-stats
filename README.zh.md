@@ -129,8 +129,8 @@ dev-stats/
 ```bash
 make check      # ruff 检查 + 格式校验 + 离线单测，一把梭
 make run ARGS="--sort clones"   # 运行 CLI 并透传参数
-make csv        # 导出仓库统计到 output/stats.csv（不采流量所以不含 clone 列；按最近更新排序）
-make csv-traffic # 同上但采流量、含 clone/views 列 —— 做 clone 分析要用这个
+make csv        # 导出仓库统计到 output/stats.csv（不采流量所以不含 clone 列；按最近更新排序；跳过停放仓）
+make csv-traffic # 同上但采流量、含 clone/views 列 —— 做 clone 分析要用这个（跳过停放仓；`PARKED_FILE=` 可导全量快照）
 make ci         # 只做 CI 巡检：输出短文本小结，不采流量、不出宽表
 make lint       # 只跑 ruff 检查不改文件（make fmt 才会重排 src 与 tests）
 make juejin     # 查掘金文章数据（默认按日均阅读排序）

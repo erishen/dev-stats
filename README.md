@@ -129,8 +129,8 @@ Common tasks are consolidated in the Makefile (`make` or `make help` to see all 
 ```bash
 make check      # ruff lint + format check + offline unit tests, all in one
 make run ARGS="--sort clones"   # Run CLI with pass-through args
-make csv        # Export repo stats to output/stats.csv (no traffic, so no clone columns; most recently updated first)
-make csv-traffic # Same export but collecting traffic, i.e. with the clone/view columns — use this for clone analysis
+make csv        # Export repo stats to output/stats.csv (no traffic, so no clone columns; most recently updated first; parked repos skipped)
+make csv-traffic # Same export but collecting traffic, i.e. with the clone/view columns — use this for clone analysis (parked repos skipped; `PARKED_FILE=` keeps the full snapshot)
 make ci         # CI patrol only: short plain-text summary, skips traffic fetch and the wide repo table
 make lint       # ruff check only, no rewrites (make fmt reformats src + tests)
 make juejin     # Query Juejin article metrics (default sort by daily avg views)
