@@ -14,7 +14,7 @@ A CLI tool for observing metrics across GitHub repositories and content platform
 - **Auth**: auto-reuses `gh auth token`, falls back to `GITHUB_TOKEN` / `GH_TOKEN` env vars, or `--token` flag; supports `.env` file (copy `.env.example` to `.env`, gitignored)
 - **Output**: rich terminal tables + summary row; `--csv` exports details (sanitized by default, no non-public traffic data)
 - **HTML preview**: every `--csv` export also writes a sortable `<name>-preview.html` beside it (`--no-html` skips it)
-- **CI-only mode** (`--ci-only`): skips the traffic fetch and the wide repo table, printing just a short CI summary — suited to agents / pipes
+- **CI-only mode** (`--ci-only`): skips the traffic fetch and the wide repo table, printing just a short CI summary — suited to agents / pipes. The summary states its own coverage: `共检查 N · 通过 · 失败 · 运行中 · 跳过 N（fork x / 名单 y） · 未取到 N`, so a shrunken run cannot be mistaken for "everything passed"
 - **Private repos** (`--include-private`): your own private repos are fetched but hidden by default; the flag reveals them (only effective when querying yourself with auth)
 - **Traffic scope** (`--traffic-since-days N`, default 730): only fetch clone / view traffic for repos updated within N days; older repos are recorded as 0
 - **Repo exclusion** (`--exclude a,b`): drop named repos from the report (legacy CI noise from unmaintained projects)

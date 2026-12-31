@@ -556,3 +556,72 @@ def test_load_exclude_file_missing_path_raises(tmp_path):
     """文件不存在时抛 OSError，由 CLI 降级成告警而不是崩掉。"""
     with pytest.raises(OSError):
         load_exclude_file(str(tmp_path / "nope.txt"))
+
+
+def test_ci_summary_reports_skipped_and_unfetched():
+    """小结要把"被有意跳过"和"压根没取到"分开标注，否则管道读出来会误判为全部通过。"""
+    from rich.console import Console
+
+    from dev_stats.cli import print_ci_summary
+
+    buf = Console(record=True, width=120)
+    print_ci_summary(buf, [_ci_repo("ok", "success")], skipped_forks=2, skipped_listed=3, fetch_failures=2)
+    out = buf.export_text()
+    assert "跳过 5" in out
+    assert "fork 2" in out and "名单 3" in out
+    assert "未取到 2" in out
+    assert "不完整" in out
+
+
+class _StatusResp:
+    """只带 status_code / headers / text 的最小响应，用于探 _get_resp 的 403 分支。"""
+
+    def __init__(self, status_code, headers, text=""):
+        self.status_code = status_code
+        self.headers = headers
+        self.text = text
+
+    def json(self):
+        return {}
+
+    def raise_for_status(self):
+        raise AssertionError("不该走到 raise_for_status")
+
+
+def test_exhausted_quota_403_raises_rate_limited(monkeypatch):
+    """403 + remaining=0 是配额打满，必须抛异常，不能当成"没权限"静默返回 None。"""
+    from dev_stats.api import GitHubClient, RateLimitedError
+
+    client = GitHubClient(token=None)
+    resp = _StatusResp(
+        403,
+        {"X-RateLimit-Remaining": "0", "X-RateLimit-Limit": "60", "X-RateLimit-Reset": "1798732800"},
+        '{"message": "API rate limit exceeded for 1.2.3.4."}',
+    )
+    monkeypatch.setattr(client.session, "get", lambda *a, **k: resp)
+    with pytest.raises(RateLimitedError) as exc:
+        client.get("/repos/erishen/dev-stats/actions/runs")
+    assert "配额已用尽" in str(exc.value)
+    assert "0/60" in str(exc.value)
+
+
+def test_permission_403_still_returns_none(monkeypatch):
+    """普通 403（没权限，配额还有剩）保持降级为 None，不打断整轮采集。"""
+    from dev_stats.api import GitHubClient
+
+    client = GitHubClient(token=None)
+    resp = _StatusResp(403, {"X-RateLimit-Remaining": "42"}, '{"message": "Must have admin rights"}')
+    monkeypatch.setattr(client.session, "get", lambda *a, **k: resp)
+    assert client.get("/repos/erishen/dev-stats/traffic/clones") is None
+
+
+def test_status_429_raises_rate_limited(monkeypatch):
+    """429 次限流同样是"现在拿不到"，文案要带配额头。"""
+    from dev_stats.api import GitHubClient, RateLimitedError
+
+    client = GitHubClient(token=None)
+    resp = _StatusResp(429, {"X-RateLimit-Remaining": "17", "X-RateLimit-Limit": "5000"}, "")
+    monkeypatch.setattr(client.session, "get", lambda *a, **k: resp)
+    with pytest.raises(RateLimitedError) as exc:
+        client.get("/user")
+    assert "429" in str(exc.value)

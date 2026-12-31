@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, urlparse
 
@@ -14,6 +15,26 @@ from urllib3.util.retry import Retry
 
 API_ROOT = "https://api.github.com"
 TIMEOUT = 15
+
+
+class RateLimitedError(requests.RequestException):
+    """403/429 且属于配额耗尽或次级限流 —— "现在拿不到"，不是"没权限"。
+
+    两者必须分开：`get()` 把 403 一律当"没权限"返回 None 时，配额打满会让整轮
+    采集静默退化成一堆 `-`，小结反而显示"全部通过"。
+    """
+
+
+def rate_limit_message(resp: requests.Response, why: str) -> str:
+    """把配额头拼成人话：remaining/limit + 重置时刻（本地时间）。"""
+    remaining = resp.headers.get("X-RateLimit-Remaining", "?")
+    limit = resp.headers.get("X-RateLimit-Limit", "?")
+    reset = (resp.headers.get("X-RateLimit-Reset") or "").strip()
+    when = ""
+    if reset.isdigit():
+        when = "，%s 重置" % time.strftime("%H:%M", time.localtime(int(reset)))
+    return f"{why}：GitHub API 配额已用尽（remaining {remaining}/{limit}{when}）"
+
 
 # 本机常驻 HTTP(S)_PROXY=127.0.0.1:7897 出网，代理偶发在建连阶段重置 TLS
 # （ssl.SSLEOFError: UNEXPECTED_EOF_WHILE_READING，直连不复现），8 并发采集会放大
@@ -196,7 +217,21 @@ class GitHubClient:
         limit = resp.headers.get("X-RateLimit-Limit")
         if limit is not None:
             self.rate_limit = int(limit)
-        if resp.status_code in (403, 404):
+        if resp.status_code == 404:
+            return None
+        if resp.status_code == 429:
+            raise RateLimitedError(rate_limit_message(resp, "HTTP 429"))
+        if resp.status_code == 403:
+            # 403 有两条完全不同的含义：没权限（私有仓/受限接口）→ 返回 None；
+            # 配额耗尽 / 次级限流 → 抛异常，让调用方把它算成"未取到"而不是"无数据"。
+            body = ""
+            try:
+                body = (resp.text or "")[:300].lower()
+            except Exception:
+                body = ""
+            exhausted = (resp.headers.get("X-RateLimit-Remaining") or "").strip() == "0"
+            if exhausted or "rate limit" in body or "abuse detection" in body:
+                raise RateLimitedError(rate_limit_message(resp, "HTTP 403"))
             return None
         resp.raise_for_status()
         return resp

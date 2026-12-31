@@ -232,11 +232,21 @@ def render_table(
     return table
 
 
-def print_ci_summary(console: Console, repos: list) -> None:
+def print_ci_summary(
+    console: Console,
+    repos: list,
+    skipped_forks: int = 0,
+    skipped_listed: int = 0,
+    fetch_failures: int = 0,
+) -> None:
     """CI 巡检小结：纯文本列出失败仓库、workflow、失败步骤与报错注解。
 
     仓库表里「CI / CI 失败详情」两列在窄终端或管道输出里会被挤成 `-`，
     而 Agent / 脚本正是靠管道读结果——所以这里额外给一段不依赖表格宽度的文字。
+
+    `skipped_forks` / `skipped_listed` / `fetch_failures` 是为了让小结自证口径：
+    前两个是被 --no-forks 与 --exclude(-file) 有意剔掉的仓数，后者是本轮压根没拿到
+    CI 状态的仓数 —— "通过 54 / 共检查 55" 与 "共检查 52 且有 3 个未取到" 完全是两回事。
     """
     all_failed = [r for r in repos if r.actions_conclusion in ("failure", "timed_out", "startup_failure")]
     # workflow 已禁用的仓库：最后一条 failure 只是禁用前的历史记录，单独陈列不算失败
@@ -253,7 +263,22 @@ def print_ci_summary(console: Console, repos: list) -> None:
     )
     if disabled:
         head += f" · [dim]已禁用 {len(disabled)}[/dim]"
+    skipped = skipped_forks + skipped_listed
+    if skipped:
+        parts = []
+        if skipped_forks:
+            parts.append(f"fork {skipped_forks}")
+        if skipped_listed:
+            parts.append(f"名单 {skipped_listed}")
+        head += f" · [dim]跳过 {skipped}（{' / '.join(parts)}）[/dim]"
+    if fetch_failures:
+        head += f" · [yellow]未取到 {fetch_failures}[/yellow]"
     console.print(head)
+    if fetch_failures:
+        console.print(
+            f"[yellow]⚠ {fetch_failures} 个仓库没取到 CI 状态"
+            "（配额/网络，明细见上方采集告警），本轮小结不完整。[/yellow]"
+        )
     for r in disabled:
         console.print(
             f"- [dim]{r.name}（workflow 已禁用，{r.actions_conclusion} 为 "
@@ -613,8 +638,12 @@ def main(argv: list[str] | None = None) -> int:
         console.print(f"[yellow]用户 {user} 没有可见仓库。[/yellow]")
         return 1
 
+    skipped_forks = 0  # 被 --no-forks / --exclude(-file) 有意剔掉的仓数，供巡检小结自证口径
+    skipped_listed = 0
     if args.no_forks:
-        repos = [r for r in repos if not r.fork]
+        kept = [r for r in repos if not r.fork]
+        skipped_forks = len(repos) - len(kept)
+        repos = kept
     if args.exclude or args.exclude_file:
         excluded = {n.strip().lower() for n in (args.exclude or "").split(",") if n.strip()}
         if args.exclude_file:
@@ -622,7 +651,9 @@ def main(argv: list[str] | None = None) -> int:
                 excluded |= load_exclude_file(args.exclude_file)
             except OSError as exc:
                 console.print(f"[yellow]排除名单读取失败，已忽略：{exc}[/yellow]")
-        repos = [r for r in repos if r.name.lower() not in excluded]
+        kept = [r for r in repos if r.name.lower() not in excluded]
+        skipped_listed = len(repos) - len(kept)
+        repos = kept
     if not args.include_private:
         # 查询自己时列表会包含私有仓库，默认隐藏（--include-private 展示）
         repos = [r for r in repos if not r.private]
@@ -682,13 +713,20 @@ def main(argv: list[str] | None = None) -> int:
 
         with console.status("采集近 4 周提交数与 release…"):
             _run_parallel(_activity, repos, label="活跃度")
+    ci_failures: list[str] = []
     if args.actions or ci_only:
         with console.status("采集最新 GitHub Actions 运行状态…"):
-            _run_parallel(client.fetch_latest_action, repos, label="CI 状态")
+            ci_failures = _run_parallel(client.fetch_latest_action, repos, label="CI 状态")
 
     # --ci-only：仓库大表在窄终端/管道里会把 CI 列挤没，这里直接跳过，只给小结
     if ci_only:
-        print_ci_summary(console, repos)
+        print_ci_summary(
+            console,
+            repos,
+            skipped_forks=skipped_forks,
+            skipped_listed=skipped_listed,
+            fetch_failures=len(ci_failures),
+        )
         return 0
 
     console.print(
