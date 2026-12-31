@@ -141,8 +141,9 @@ make actions    # 巡检各仓库 CI 状态（--actions，默认排除老仓 CI 
 ```
 
 关于 `uv.lock`：本地这个仓是 `work/python` uv workspace 的成员，`uv` 用的是上一层的工作区锁，
-本文件只在"单独 clone 本仓"时生效（CI 正是这种情形）。要重锁请在独立副本里做，例如
-`cp -R . /tmp/dsc && (cd /tmp/dsc && rm -rf .venv && uv lock)`。
+本文件只在"单独 clone 本仓"时生效（CI 正是这种情形）。用 `make lock-standalone` 在临时副本里
+校验它（脚本会把仓 rsync 到临时目录再跑 `uv lock --check`）；要重锁同样在副本里做，
+然后把新的 `uv.lock` 手工换进仓库。
 
 CI（`.github/workflows/ci.yml`）在 Python 3.11 与 3.13（`requires-python` 全区间）各跑一遍 `make check`，环境固定 `UV_FROZEN=1` + 官方 PyPI 索引，
 并加两道锁校验：`uv.lock` 里不许出现第三方镜像 URL、且必须与 `pyproject.toml` 同步。

@@ -141,8 +141,9 @@ make actions    # Patrol CI status across repos (--actions, excludes legacy CI n
 
 Note on `uv.lock`: locally this repo is a member of the `work/python` uv workspace, so `uv`
 uses the workspace lock one level up and this file is only read when the repo is cloned
-standalone (which is exactly what CI does). Regenerate it inside a standalone copy, e.g.
-`cp -R . /tmp/dsc && (cd /tmp/dsc && rm -rf .venv && uv lock)`.
+standalone (which is exactly what CI does). Verify it in a standalone copy with
+`make lock-standalone` (it rsyncs the repo into a temp dir and runs `uv lock --check`
+there); to regenerate, do the same and copy the resulting `uv.lock` back by hand.
 
 CI (`.github/workflows/ci.yml`) runs the same `make check` on Python 3.11 and 3.13 (the whole
 `requires-python` range), with `UV_FROZEN=1`

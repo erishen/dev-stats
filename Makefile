@@ -1,4 +1,4 @@
-.PHONY: help sync run test lint lint-fix fmt check csv juejin segmentfault report actions clean
+.PHONY: help sync run test lint lint-fix fmt check lock-standalone csv juejin segmentfault report actions clean
 
 # 默认 GitHub 用户名：无 gh 登录 / GITHUB_TOKEN 时 dev-stats 必须显式 --user，
 # 否则直接"未指定 --user，且未检测到登录态"退出。可用 make ... USER=其它 覆盖。
@@ -41,6 +41,11 @@ check: ## 提交/收尾前一把梭：lint + 格式校验 + 测试
 	@$(MAKE) --no-print-directory lint
 	uv run ruff format --check src tests
 	@$(MAKE) --no-print-directory test
+
+# 锁校验必须换到"独立副本"里做：站在仓里跑 `uv lock --check` 校验的是上一层
+# work/python 的工作区锁，不是仓里提交的这份 uv.lock（CI 独立 clone 时用的才是它）。
+lock-standalone: ## 在独立副本里校验仓内 uv.lock 与 pyproject 是否同步（绕开 workspace 锁）
+	@scripts/check-lock-standalone.sh
 
 # output/ 已在 .gitignore 中（运行时数据导出，不入库）
 # 与 juejin/actions/ci 一致支持 ARGS 透传：容器/无 gh 登录时可用
