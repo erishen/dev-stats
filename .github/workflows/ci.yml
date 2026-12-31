@@ -7,17 +7,18 @@ on:
   workflow_dispatch:
 
 # 门禁就是本地那一套：make check = ruff check + ruff format --check + pytest。
-# 两条环境约束,都是被这个仓自己踩过的坑：
-#   UV_FROZEN=1        —— CI 只认仓里提交的 uv.lock。锁过期时直接红,而不是
-#                          悄悄重锁后"绿了但锁和提交的不是同一份"。
+# 环境约束都是这个仓自己踩过的坑：
 #   UV_DEFAULT_INDEX   —— 钉住官方 PyPI。本仓 uv.lock 曾经整份是
 #                          mirrors.aliyun.com 的 URL(换台机器/换网络就下不动)。
+#   UV_FROZEN=1        —— 只加在执行门禁的那一步:CI 只认仓里提交的 uv.lock,
+#                          锁过期时直接红,而不是悄悄重锁后"绿了但锁和提交的不是
+#                          同一份"。不能放 job 级:UV_FROZEN 会给 uv lock 隐含
+#                          --check-exists,和单独的 `uv lock --check` 冲突报错。
 # uv 版本钉 0.7.20:与本地一致,避免新 uv 顺手把锁格式改写给 lock-check 制造假红。
 permissions:
   contents: read
 
 env:
-  UV_FROZEN: "1"
   UV_DEFAULT_INDEX: https://pypi.org/simple
 
 jobs:
@@ -42,4 +43,6 @@ jobs:
         run: uv lock --check
 
       - name: make check
+        env:
+          UV_FROZEN: "1"
         run: make check

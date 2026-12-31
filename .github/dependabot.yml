@@ -28,3 +28,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    # action 的大版本跳（如 checkout 5→7）同样要人看迁移说明，
+    # 自动开 PR 只会常驻一条红 PR 挂着。
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
