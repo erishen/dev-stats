@@ -1,0 +1,30 @@
+# 依赖升级：刻意做窄，只保留"安全更新 + minor/patch 的月度合集"。
+# 理由（本仓几次踩过的）：不分组时每个包一条 PR，最后全堆着不合并，
+# 安全 PR 被噪音埋掉；大版本跨跳又基本打不过 CI。所以：
+#   - 只按月跑一次，minor/patch 合成一条组 PR；
+#   - semver-major 一律忽略（要升大版本时手工来，顺便看 changelog）；
+#   - PR 上限 2，避免一次性灌一堆。
+# 安全告警不受这份配置影响，照常由 Dependabot alerts 提示。
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 2
+    groups:
+      uv-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]
