@@ -636,3 +636,34 @@ def test_whoami_lets_rate_limit_through(monkeypatch):
     monkeypatch.setattr(client.session, "get", lambda *a, **k: resp)
     with pytest.raises(RateLimitedError):
         client.whoami()
+
+
+def test_run_parallel_retries_transient_failure_once():
+    """单仓抖动（代理重置那类）补跑一次就该过，不该留成 "-"。"""
+    from dev_stats.cli import _run_parallel
+
+    calls: list[str] = []
+
+    def flaky(item):
+        calls.append(item)
+        if len(calls) == 1:
+            raise RuntimeError("SSL EOF")
+
+    assert _run_parallel(flaky, ["repo-a"], label="单测") == []
+    assert calls == ["repo-a", "repo-a"]
+
+
+def test_run_parallel_does_not_retry_rate_limit():
+    """配额型失败不重试：一小时才重置，重试只烧请求，必须一次记账。"""
+    from dev_stats.api import RateLimitedError
+    from dev_stats.cli import _run_parallel
+
+    calls: list[str] = []
+
+    def limited(item):
+        calls.append(item)
+        raise RateLimitedError("HTTP 403：GitHub API 配额已用尽（remaining 0/60）")
+
+    failures = _run_parallel(limited, ["repo-a"], label="单测")
+    assert calls == ["repo-a"]
+    assert len(failures) == 1 and "RateLimitedError" in failures[0]

@@ -14,7 +14,11 @@ on:
 #                          锁过期时直接红,而不是悄悄重锁后"绿了但锁和提交的不是
 #                          同一份"。不能放 job 级:UV_FROZEN 会给 uv lock 隐含
 #                          --check-exists,和单独的 `uv lock --check` 冲突报错。
-# uv 版本钉 0.7.20:与本地一致,避免新 uv 顺手把锁格式改写给 lock-check 制造假红。
+# uv 版本钉 0.7.20:与本地一致,避免新 uv 顺手把锁格式改写给 lock-check 制造假红
+#   (0.7 只按当前解释器解析,锁里记的是一份 resolution,见下面的 matrix 说明)。
+# python 覆盖 requires-python 的全区间 3.11~3.13:矩阵里只有主版本跑 lock 校验,
+#   因为 uv 0.7 的锁是按某个解释器解析出来的,换个版本跑 `uv lock --check` 必然
+#   报"需要更新"——那不是锁坏了,是 uv 版本太老的语义;其它版本只验证"能装、能跑"。
 permissions:
   contents: read
 
@@ -23,9 +27,13 @@ env:
 
 jobs:
   check:
-    name: ruff + pytest + lock
+    name: py${{ matrix.python-version }} · ruff + pytest + lock
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -33,6 +41,7 @@ jobs:
           version: "0.7.20"
 
       - name: lock 必须来自官方 PyPI
+        if: matrix.python-version == '3.13'
         run: |
           if grep -nE 'mirrors\.|huaweicloud|pypi\.tuna|npmmirror' uv.lock; then
             echo "::error file=uv.lock::uv.lock 里出现了第三方镜像 URL,请按 UV_DEFAULT_INDEX=https://pypi.org/simple uv lock 重锁"
@@ -40,9 +49,11 @@ jobs:
           fi
 
       - name: lock 与 pyproject 同步
+        if: matrix.python-version == '3.13'
         run: uv lock --check
 
       - name: make check
         env:
           UV_FROZEN: "1"
+          UV_PYTHON: ${{ matrix.python-version }}
         run: make check

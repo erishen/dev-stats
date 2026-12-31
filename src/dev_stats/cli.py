@@ -30,7 +30,7 @@ except ImportError:
 SORT_KEYS = ("stars", "forks", "clones", "views", "updated", "name", "size", "health", "commits")
 
 
-def _run_parallel(fn, items: list, workers: int = 8, label: str = "采集") -> list[str]:
+def _run_parallel(fn, items: list, workers: int = 8, label: str = "采集", retries: int = 1) -> list[str]:
     """并行执行逐仓库采集函数（每个 item 一次 fn 调用），返回失败摘要列表。
 
     GitHub REST 认证限额 5000 次/小时、建议并发 <10；8 并发把
@@ -39,17 +39,29 @@ def _run_parallel(fn, items: list, workers: int = 8, label: str = "采集") -> l
     单个仓库的异常不会中断整轮采集：8 并发 + 代理出网时 TLS 偶发被重置，
     一个仓库的网络抖动不该让已经跑了几十秒的全量报表直接崩掉。失败的仓库
     以告警形式列出，对应列显示为 "-"（区别于真实的 0 / 失败状态）。
+
+    失败会补跑 `retries` 次（默认 1）：代理重置这类抖动重试基本就过，而配额型
+    失败（RateLimitedError）一小时才重置，重试纯属白烧请求，直接记失败。
     """
     if not items:
         return []
     failures: list[str] = []
 
     def _safe(item):
-        try:
-            fn(item)
-        except Exception as exc:  # 故意兜住全部异常：单仓失败降级为 "-"，不熔断整轮采集
-            name = getattr(item, "full_name", None) or str(item)
-            failures.append(f"{name}: {type(exc).__name__}: {str(exc)[:80]}")
+        last: Exception | None = None
+        for attempt in range(retries + 1):
+            try:
+                fn(item)
+                return
+            except RateLimitedError as exc:  # 配额耗尽：重试没有意义，立即记账
+                last = exc
+                break
+            except Exception as exc:  # 故意兜住全部异常：单仓失败降级为 "-"，不熔断整轮采集
+                last = exc
+                if attempt < retries:
+                    continue
+        name = getattr(item, "full_name", None) or str(item)
+        failures.append(f"{name}: {type(last).__name__}: {str(last)[:80]}")
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(_safe, items))

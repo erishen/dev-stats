@@ -144,7 +144,8 @@ uses the workspace lock one level up and this file is only read when the repo is
 standalone (which is exactly what CI does). Regenerate it inside a standalone copy, e.g.
 `cp -R . /tmp/dsc && (cd /tmp/dsc && rm -rf .venv && uv lock)`.
 
-CI (`.github/workflows/ci.yml`) runs the same `make check` once, with `UV_FROZEN=1`
+CI (`.github/workflows/ci.yml`) runs the same `make check` on Python 3.11 and 3.13 (the whole
+`requires-python` range), with `UV_FROZEN=1`
 and an official-PyPI index, and adds two lock guards: `uv.lock` must contain no
 third-party mirror URLs, and it must still match `pyproject.toml`. Action bumps arrive as
 one grouped monthly PR (semver-major ignored); Python deps are bumped by hand with the
