@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 from rich.console import Console
 from rich.table import Table
 
-from .api import GitHubClient, RepoStats
+from .api import GitHubClient, RateLimitedError, RepoStats
 
 try:
     from .juejin import JuejinClient, JuejinPost
@@ -619,7 +619,11 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
 
     client = GitHubClient(token=args.token) if args.token else GitHubClient()
-    me = client.whoami()
+    try:
+        me = client.whoami()
+    except RateLimitedError as exc:
+        console.print(f"[red]{exc}[/red] 稍后再试，或用 --user 指定用户名（匿名只读公开数据）。")
+        return 2
     user = args.user or me
     if not user:
         console.print(

@@ -625,3 +625,14 @@ def test_status_429_raises_rate_limited(monkeypatch):
     with pytest.raises(RateLimitedError) as exc:
         client.get("/user")
     assert "429" in str(exc.value)
+
+
+def test_whoami_lets_rate_limit_through(monkeypatch):
+    """whoami 不能把配额耗尽的 403 吞成 None，否则 CLI 会误报"未登录"。"""
+    from dev_stats.api import GitHubClient, RateLimitedError
+
+    client = GitHubClient(token=None)
+    resp = _StatusResp(403, {"X-RateLimit-Remaining": "0", "X-RateLimit-Limit": "60"}, "")
+    monkeypatch.setattr(client.session, "get", lambda *a, **k: resp)
+    with pytest.raises(RateLimitedError):
+        client.whoami()

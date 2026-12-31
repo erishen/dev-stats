@@ -247,8 +247,15 @@ class GitHubClient:
             return None
 
     def whoami(self) -> str | None:
+        """当前登录用户名；无 token / 取不到时返回 None。
+
+        配额耗尽的 403 不能在这里被吞成 None —— 调用方会把它误判成
+        "未登录"并提示用户去 gh auth login，真正的问题（限额）反而被藏起来。
+        """
         try:
             data = self.get("/user")
+        except RateLimitedError:
+            raise
         except (requests.RequestException, ValueError):
             return None
         return data["login"] if isinstance(data, dict) else None
