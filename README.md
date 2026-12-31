@@ -139,6 +139,11 @@ make report     # Aggregate Juejin + SegmentFault cross-platform comparison (def
 make actions    # Patrol CI status across repos (--actions, excludes legacy CI noise by default, failures include failed step + error)
 ```
 
+CI (`.github/workflows/ci.yml`) runs the same `make check` once, with `UV_FROZEN=1`
+and an official-PyPI index, and adds two lock guards: `uv.lock` must contain no
+third-party mirror URLs, and it must still match `pyproject.toml`. Dependency bumps
+arrive as one grouped monthly PR (semver-major ignored) — see `.github/dependabot.yml`.
+
 ## License
 
 [MIT](LICENSE) — Copyright (c) 2026 Erishen

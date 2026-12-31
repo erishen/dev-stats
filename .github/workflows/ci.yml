@@ -6,23 +6,40 @@ on:
   pull_request:
   workflow_dispatch:
 
-# 这个仓没有 CI：Makefile 里的 ruff / pytest 门禁此前只靠本地手工跑，
-# 而 uv 驱动的 lint 是"依赖装配正确才跑得动"的那类 —— 缺 dev extra 时
-# 会直接报错而不是静默通过，因此 CI 里跑的就是与本地相同的目标。
+# 门禁就是本地那一套：make check = ruff check + ruff format --check + pytest。
+# 两条环境约束,都是被这个仓自己踩过的坑：
+#   UV_FROZEN=1        —— CI 只认仓里提交的 uv.lock。锁过期时直接红,而不是
+#                          悄悄重锁后"绿了但锁和提交的不是同一份"。
+#   UV_DEFAULT_INDEX   —— 钉住官方 PyPI。本仓 uv.lock 曾经整份是
+#                          mirrors.aliyun.com 的 URL(换台机器/换网络就下不动)。
+# uv 版本钉 0.7.20:与本地一致,避免新 uv 顺手把锁格式改写给 lock-check 制造假红。
 permissions:
   contents: read
 
+env:
+  UV_FROZEN: "1"
+  UV_DEFAULT_INDEX: https://pypi.org/simple
+
 jobs:
   check:
-    name: ruff + pytest + check
+    name: ruff + pytest + lock
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5
-      - uses: astral-sh/setup-uv@v6
-      - name: make lint
-        run: make lint
-      - name: make test
-        run: make test
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.7.20"
+
+      - name: lock 必须来自官方 PyPI
+        run: |
+          if grep -nE 'mirrors\.|huaweicloud|pypi\.tuna|npmmirror' uv.lock; then
+            echo "::error file=uv.lock::uv.lock 里出现了第三方镜像 URL,请按 UV_DEFAULT_INDEX=https://pypi.org/simple uv lock 重锁"
+            exit 1
+          fi
+
+      - name: lock 与 pyproject 同步
+        run: uv lock --check
+
       - name: make check
         run: make check
