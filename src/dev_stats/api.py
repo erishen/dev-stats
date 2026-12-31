@@ -105,6 +105,7 @@ class RepoStats:
     commits_4w: int | None = None  # 近 4 周提交数（基于 Link header 估算）
     latest_release: str | None = None  # 最新 release tag
     # CI 状态（--actions，/actions/runs，公开，每仓库 1 请求）
+    actions_absent: bool = False  # 该仓没有任何 Actions 运行（404/空列表），区别于"没取到"
     actions_status: str | None = None  # latest run: queued / in_progress / completed
     actions_conclusion: str | None = None  # latest run: success / failure / cancelled / ...
     actions_workflow: str | None = None  # 触发该次运行的 workflow 名称
@@ -370,6 +371,9 @@ class GitHubClient:
         data = self.get(f"/repos/{repo.full_name}/actions/runs", per_page=1)
         runs = data.get("workflow_runs") if isinstance(data, dict) else None
         if not runs or not isinstance(runs[0], dict):
+            # 404 / 空列表 = 这个仓压根没配 CI。标出来，巡检小结才能解释
+            # "共检查 55" 与"总共 119 个仓"的差额，而不是让它无声消失。
+            repo.actions_absent = True
             return
         run = runs[0]
         repo.actions_status = run.get("status") or None

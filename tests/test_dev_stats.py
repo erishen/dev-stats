@@ -458,8 +458,9 @@ def test_export_csv_actions_columns(tmp_path, sample_repos):
 # ---------- CI 巡检小结（管道/窄终端场景的纯文本兜底） ----------
 
 
-def _ci_repo(name, conclusion, status=None, workflow="CI", at="2026-09-05", jobs=None, errors=None):
+def _ci_repo(name, conclusion, status=None, workflow="CI", at="2026-09-05", jobs=None, errors=None, absent=False):
     r = make_repo(name)
+    r.actions_absent = absent
     r.actions_conclusion = conclusion
     r.actions_status = status
     r.actions_workflow = workflow
@@ -667,3 +668,34 @@ def test_run_parallel_does_not_retry_rate_limit():
     failures = _run_parallel(limited, ["repo-a"], label="单测")
     assert calls == ["repo-a"]
     assert len(failures) == 1 and "RateLimitedError" in failures[0]
+
+
+def test_ci_summary_separates_repos_without_ci():
+    """ "共检查 55 / 总共 119"的差额要能解释：没配 CI 的仓单列，不算"未取到"。"""
+    from rich.console import Console
+
+    from dev_stats.cli import print_ci_summary
+
+    repos = [
+        _ci_repo("ok", "success"),
+        _ci_repo("no-workflow-a", None, absent=True),
+        _ci_repo("no-workflow-b", None, absent=True),
+    ]
+    buf = Console(record=True, width=120)
+    print_ci_summary(buf, repos)
+    out = buf.export_text()
+    assert "无CI 2" in out
+    assert "未取到" not in out
+    assert "共检查 1 个仓库" in out
+
+
+def test_fetch_latest_action_marks_repo_without_workflows(monkeypatch):
+    """404（仓里没有 workflow）要标 actions_absent，而不是留成拿不到。"""
+    from dev_stats.api import GitHubClient
+
+    client = GitHubClient(token=None)
+    monkeypatch.setattr(client, "get", lambda *a, **k: None)
+    repo = make_repo("bare")
+    client.fetch_latest_action(repo)
+    assert repo.actions_absent is True
+    assert repo.actions_status is None and repo.actions_conclusion is None

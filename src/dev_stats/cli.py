@@ -267,6 +267,7 @@ def print_ci_summary(
     running = [r for r in repos if r.actions_status in ("in_progress", "queued", "waiting", "pending")]
     ok = [r for r in repos if r.actions_conclusion == "success"]
     checked = [r for r in repos if r.actions_conclusion is not None or r.actions_status is not None]
+    absent = [r for r in repos if r.actions_absent and r not in checked]
 
     head = (
         f"[bold]CI 巡检小结：[/bold]共检查 {len(checked)} 个仓库 · "
@@ -276,6 +277,8 @@ def print_ci_summary(
     if disabled:
         head += f" · [dim]已禁用 {len(disabled)}[/dim]"
     skipped = skipped_forks + skipped_listed
+    if absent:
+        head += f" · [dim]无CI {len(absent)}[/dim]"
     if skipped:
         parts = []
         if skipped_forks:
@@ -758,7 +761,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     if args.actions:
-        print_ci_summary(console, repos)
+        print_ci_summary(
+            console,
+            repos,
+            skipped_forks=skipped_forks,
+            skipped_listed=skipped_listed,
+            fetch_failures=len(ci_failures),
+        )
 
     if not args.no_user_info:
         info = client.fetch_user_info(user)
